@@ -29,6 +29,10 @@ OBJS := $(patsubst %.c,$(BUILD)/%.o,$(notdir $(KERNEL_C) $(DRIVERS_C))) \
 
 all: $(BUILD)/os.img
 
+$(BUILD)/disk.img:
+	@dd if=/dev/zero of=$@ bs=1M count=10 2>/dev/null
+	@echo "Created 10MB disk image"
+
 $(BUILD)/os.img: $(BUILD)/mbr.bin $(BUILD)/loader.bin $(BUILD)/kernel.bin
 	@echo "=== Building OS Image ==="
 	@cat $^ > $@
@@ -95,8 +99,10 @@ clean:
 	@rm -rf $(BUILD)
 	@echo "Build directory cleaned"
 
-run: all
-	@qemu-system-i386 -drive format=raw,file=$(BUILD)/os.img \
+run: all $(BUILD)/disk.img
+	@qemu-system-i386 \
+		-drive format=raw,file=$(BUILD)/os.img,index=0,media=disk \
+		-drive format=raw,file=$(BUILD)/disk.img,index=1,media=disk \
 		-display sdl,gl=off -full-screen
 
 debug: all

@@ -12,7 +12,7 @@ static block_header_t *heap_start = NULL;
 
 void heap_init(void) {
   // Allouer 1MB initial pour le heap
-  void *heap_mem = pmm_alloc_pages(8); // 2^8 * 4KB = 1MB
+  void *heap_mem = pmm_alloc_pages(4); // 2^8 * 4KB = 1MB
   if (!heap_mem) {
     printf("[HEAP] Failed to allocate initial heap!\n");
     return;

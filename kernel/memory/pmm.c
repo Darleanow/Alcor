@@ -43,7 +43,6 @@ static int bitmap_test(size_t page_index) {
 void pmm_init(boot_info_t *boot_info) {
   printf("\n[PMM] Initializing Physical Memory Manager...\n");
 
-  // Calculate available memory more carefully
   uintptr_t highest_addr = 0;
   size_t total_usable_memory = 0;
 
@@ -61,55 +60,72 @@ void pmm_init(boot_info_t *boot_info) {
   memory_start = ((uintptr_t)&kernel_end + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
   memory_end = highest_addr & ~(PAGE_SIZE - 1);
 
+  total_pages = (memory_end - memory_start) / PAGE_SIZE;
+  free_pages = total_pages;
+
   printf("[PMM] Kernel ends at: 0x%p\n", &kernel_end);
   printf("[PMM] Memory start: 0x%p, end: 0x%p\n", (void *)memory_start,
          (void *)memory_end);
   printf("[PMM] Total usable RAM: %d MB\n",
          (int)(total_usable_memory / (1024 * 1024)));
+  printf("[PMM] Total pages: %d (%d MB)\n", (int)total_pages,
+         (int)(total_pages * PAGE_SIZE / (1024 * 1024)));
 
-  // Place bitmap safely after kernel
   bitmap = (uint8_t *)memory_start;
   size_t bitmap_size = (total_pages + 7) / 8;
 
-  // Advance memory_start past bitmap
   memory_start =
       ((uintptr_t)bitmap + bitmap_size + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
 
   printf("[PMM] Bitmap at 0x%p (%d bytes)\n", bitmap, (int)bitmap_size);
   printf("[PMM] Free memory starts at: 0x%p\n", (void *)memory_start);
 
-  // Initialiser le bitmap (tout libre)
   for (size_t i = 0; i < bitmap_size; i++) {
     bitmap[i] = 0;
   }
 
-  // Initialiser les listes libres
   for (int i = 0; i <= MAX_ORDER; i++) {
     free_lists[i] = NULL;
   }
 
-  // Marquer les régions occupées (kernel + bitmap)
-  for (uintptr_t addr = memory_start; addr < (uintptr_t)bitmap + bitmap_size;
-       addr += PAGE_SIZE) {
-    size_t idx = (addr - memory_start) / PAGE_SIZE;
-    bitmap_set(idx);
+  size_t bitmap_pages = (bitmap_size + PAGE_SIZE - 1) / PAGE_SIZE;
+  for (size_t i = 0; i < bitmap_pages; i++) {
+    bitmap_set(i);
     free_pages--;
   }
 
-  // Ajouter toute la RAM libre au buddy allocator
-  for (uintptr_t addr = (uintptr_t)bitmap + bitmap_size; addr < memory_end;) {
-    // Trouver l'ordre maximum pour ce bloc
-    size_t order = 0;
-    while (order < MAX_ORDER && (addr % (PAGE_SIZE << (order + 1))) == 0 &&
-           addr + (PAGE_SIZE << (order + 1)) <= memory_end) {
-      order++;
+  for (uint32_t i = 0; i < boot_info->entry_count; i++) {
+    e820_entry_t *e = &boot_info->entries[i];
+    if (e->type != E820_RAM) {
+      continue;
     }
 
-    free_block_t *block = (free_block_t *)addr;
-    block->next = free_lists[order];
-    free_lists[order] = block;
+    uintptr_t region_start = (e->base < memory_start) ? memory_start : e->base;
+    region_start = (region_start + PAGE_SIZE - 1) & ~(PAGE_SIZE - 1);
 
-    addr += PAGE_SIZE << order;
+    uintptr_t region_end = e->base + e->length;
+    if (region_end > memory_end) {
+      region_end = memory_end;
+    }
+    region_end = region_end & ~(PAGE_SIZE - 1);
+
+    if (region_start >= region_end) {
+      continue;
+    }
+
+    for (uintptr_t addr = region_start; addr < region_end;) {
+      size_t order = 0;
+      while (order < MAX_ORDER && (addr % (PAGE_SIZE << (order + 1))) == 0 &&
+             addr + (PAGE_SIZE << (order + 1)) <= region_end) {
+        order++;
+      }
+
+      free_block_t *block = (free_block_t *)addr;
+      block->next = free_lists[order];
+      free_lists[order] = block;
+
+      addr += PAGE_SIZE << order;
+    }
   }
 
   printf("[PMM] Buddy allocator initialized (%d KB free)\n",
@@ -121,21 +137,18 @@ void *pmm_alloc_pages(size_t order) {
     return NULL;
   }
 
-  // Chercher un bloc libre de la bonne taille
   size_t current_order = order;
   while (current_order <= MAX_ORDER && free_lists[current_order] == NULL) {
     current_order++;
   }
 
   if (current_order > MAX_ORDER) {
-    return NULL; // Pas de mémoire
+    return NULL;
   }
 
-  // Retirer le bloc de la liste
   free_block_t *block = free_lists[current_order];
   free_lists[current_order] = block->next;
 
-  // Diviser les blocs si nécessaire
   while (current_order > order) {
     current_order--;
     uintptr_t buddy = (uintptr_t)block + (PAGE_SIZE << current_order);
@@ -144,7 +157,6 @@ void *pmm_alloc_pages(size_t order) {
     free_lists[current_order] = buddy_block;
   }
 
-  // Marquer les pages comme utilisées
   size_t num_pages = 1 << order;
   for (size_t i = 0; i < num_pages; i++) {
     size_t idx = ((uintptr_t)block - memory_start) / PAGE_SIZE + i;
@@ -162,7 +174,6 @@ void pmm_free_pages(void *addr, size_t order) {
 
   uintptr_t block_addr = (uintptr_t)addr;
 
-  // Marquer les pages comme libres
   size_t num_pages = 1 << order;
   for (size_t i = 0; i < num_pages; i++) {
     size_t idx = (block_addr - memory_start) / PAGE_SIZE + i;
@@ -170,36 +181,35 @@ void pmm_free_pages(void *addr, size_t order) {
     free_pages++;
   }
 
-  // Fusionner avec le buddy si possible
   while (order < MAX_ORDER) {
     uintptr_t buddy_addr = get_buddy_address(block_addr, order);
 
-    // Vérifier si le buddy est libre
-    size_t buddy_idx = get_buddy_index(buddy_addr, order);
-    if (bitmap_test(buddy_idx)) {
-      break; // Buddy occupé, on arrête
+    if (buddy_addr < memory_start || buddy_addr >= memory_end) {
+      break;
     }
 
-    // Retirer le buddy de la free list
+    size_t buddy_idx = get_buddy_index(buddy_addr, order);
+    if (bitmap_test(buddy_idx)) {
+      break;
+    }
+
     free_block_t **prev = &free_lists[order];
     while (*prev && (uintptr_t)*prev != buddy_addr) {
       prev = &(*prev)->next;
     }
 
     if (!*prev) {
-      break; // Buddy pas dans la liste
+      break;
     }
 
     *prev = (*prev)->next;
 
-    // Fusionner
     if (buddy_addr < block_addr) {
       block_addr = buddy_addr;
     }
     order++;
   }
 
-  // Ajouter le bloc fusionné à la liste
   free_block_t *block = (free_block_t *)block_addr;
   block->next = free_lists[order];
   free_lists[order] = block;
