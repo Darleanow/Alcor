@@ -32,7 +32,7 @@ all: $(BUILD)/os.img
 $(BUILD)/os.img: $(BUILD)/mbr.bin $(BUILD)/loader.bin $(BUILD)/kernel.bin
 	@echo "=== Building OS Image ==="
 	@cat $^ > $@
-	@truncate -s 20K $@
+	@truncate -s 30K $@
 	@echo "OS image: $$(stat -c%s $@) bytes"
 
 $(BUILD)/kernel.bin: $(BUILD)/kernel_entry.o $(OBJS)
@@ -96,7 +96,8 @@ clean:
 	@echo "Build directory cleaned"
 
 run: all
-	@qemu-system-i386 -drive format=raw,file=$(BUILD)/os.img -full-screen
+	@qemu-system-i386 -drive format=raw,file=$(BUILD)/os.img \
+		-display sdl,gl=off -full-screen
 
 debug: all
 	@qemu-system-i386 -drive format=raw,file=$(BUILD)/os.img -monitor stdio -d int,cpu_reset

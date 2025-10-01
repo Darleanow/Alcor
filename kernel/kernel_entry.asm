@@ -7,7 +7,9 @@ global _start
 _start:
 	mov esp, 0x90000
 
+	push ebx
 	call kmain
+	add  esp, 4
 
 	cli
 
