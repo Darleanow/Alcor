@@ -1,31 +1,51 @@
 [bits 32]
 
-extern isr0_handler
-global isr0
+extern exception_handler
+
+global isr0, isr6, isr8, isr13, isr14
 
 isr0:
 	cli
-	push byte 0; err_code (division n'en génère pas)
-	push byte 0; int_no (0)
+	push byte 0; Dummy error code
+	push byte 0
+	jmp  isr_common
 
-	pusha ; Sauvegarde tous les registres
+isr6:
+	cli
+	push byte 0
+	push byte 6
+	jmp  isr_common
 
-	push ds; Sauvegarde segment
-	mov  ax, 0x10; Charge segment kernel
+isr8:
+	cli
+	push byte 8
+	jmp  isr_common
+
+isr13:
+	cli
+	push byte 13
+	jmp  isr_common
+
+isr14:
+	cli
+	push byte 14
+	jmp  isr_common
+
+isr_common:
+	pusha
+
+	push ds
+	mov  ax, 0x10
 	mov  ds, ax
 	mov  es, ax
 	mov  fs, ax
 	mov  gs, ax
 
-	push esp; Passe pointeur vers interrupt_frame_t
-	call isr0_handler
-	add  esp, 4; Nettoie l'argument
+	push esp
+	call exception_handler
+	add  esp, 4
 
-	pop  ds; Restaure segment
-	popa ; Restaure registres
-	add  esp, 8; Nettoie err_code et int_no
-	sti
+	pop ds
+	popa
+	add esp, 8
 	iret
-
-isr13:
-

@@ -29,18 +29,14 @@ static int shift_pressed = 0;
 void keyboard_irq(void) {
   uint8_t sc = inb(0x60);
 
-  // Check for key release (bit 7 set)
   if (sc & 0x80) {
-    sc &= 0x7F; // Remove release bit
-
-    // Handle shift release
+    sc &= 0x7F;
     if (sc == 0x2A || sc == 0x36) { // Left/Right Shift
       shift_pressed = 0;
     }
     return;
   }
 
-  // Handle key press
   switch (sc) {
   case 0x2A: // Left Shift
   case 0x36: // Right Shift
@@ -48,7 +44,6 @@ void keyboard_irq(void) {
     break;
 
   default:
-    // Convert to ASCII if valid scancode
     if (sc < sizeof(scancode_to_ascii)) {
       char c =
           shift_pressed ? scancode_to_ascii_shift[sc] : scancode_to_ascii[sc];

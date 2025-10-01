@@ -18,7 +18,7 @@ start_loader:
 	xor bx, bx
 
 	mov ah, 0x02
-	mov al, 10; 10 secteurs (5KB) - suffisant pour votre kernel de 2605 octets
+	mov al, 20
 	mov ch, 0
 	mov cl, 3; Secteur 3
 	mov dh, 0
