@@ -4,6 +4,7 @@
 #include "drivers/vga/vga_console.h"
 #include "kernel/arch/x86/idt/idt.h"
 #include "kernel/arch/x86/pic/pic.h"
+#include "kernel/memory/buffer_cache.h"
 #include "kernel/memory/heap.h"
 #include "kernel/memory/pmm.h"
 #include <kernel/io/io.h>
@@ -32,35 +33,26 @@ void kmain(boot_info_t *boot_info) {
   printf("[6/7] Initializing ATA...\n");
   ata_init();
 
+  printf("[7/8] Initializing Buffer Cache...\n");
+  cache_init();
+
+  // Test du cache
   uint8_t test_data[512];
   for (int i = 0; i < 512; i++) {
     test_data[i] = i % 256;
   }
 
-  ata_device_t *dev1 = ata_get_device(1);
-  if (!dev1) {
-    printf("ERROR: Drive 1 not found!\n");
-  } else {
-    printf("Drive 1 exists, testing...\n");
+  printf("Writing via cache...\n");
+  cache_write_sector(1, 0, test_data);
+  cache_flush(); // Force l'écriture
 
-    uint8_t test_data[512];
-    for (int i = 0; i < 512; i++) {
-      test_data[i] = i % 256;
-    }
+  printf("Reading via cache...\n");
+  uint8_t read_buffer[512];
+  cache_read_sector(1, 0, read_buffer);
 
-    printf("Writing test pattern...\n");
-    int write_result = ata_write_sectors(1, 0, 1, test_data);
-    printf("Write result: %d\n", write_result);
-
-    printf("Reading back...\n");
-    uint8_t read_buffer[512];
-    int read_result = ata_read_sectors(1, 0, 1, read_buffer);
-    printf("Read result: %d\n", read_result);
-
-    printf("First bytes: 0x%p 0x%p 0x%p 0x%p\n",
-           (void *)(uint32_t)read_buffer[0], (void *)(uint32_t)read_buffer[1],
-           (void *)(uint32_t)read_buffer[2], (void *)(uint32_t)read_buffer[3]);
-  }
+  printf("First bytes: 0x%p 0x%p 0x%p 0x%p\n", (void *)(uint32_t)read_buffer[0],
+         (void *)(uint32_t)read_buffer[1], (void *)(uint32_t)read_buffer[2],
+         (void *)(uint32_t)read_buffer[3]);
 
   printf("[7/7] Enabling interrupts...\n");
   asm volatile("sti");
