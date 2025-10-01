@@ -1,38 +1,105 @@
-# ============================================================
-#  Makefile 
-# ============================================================
+# Toolchain
+ASM := nasm
+CC := gcc
+LD := ld
 
-SRC_DIR := boot
-BUILD   := build
+# Directories
+BUILD := build
+BOOT := boot
+KERNEL := kernel
+DRIVERS := drivers
+SCRIPTS := scripts
 
-MBR_BIN    := $(BUILD)/mbr.bin
-LOADER_BIN := $(BUILD)/loader.bin
-DISK_IMG   := $(BUILD)/disk.img
+# Compiler flags
+CFLAGS := -m32 -ffreestanding -fno-pie -fno-stack-protector -O2 -Wall -Wextra -I.
+ASMFLAGS := -f elf32
+LDFLAGS := -m elf_i386 -T $(SCRIPTS)/linker.ld
 
-# ------------------------------------------------------------
-#	Rules 
-# ------------------------------------------------------------
+# Source files
+KERNEL_C := $(shell find $(KERNEL) -name '*.c')
+KERNEL_ASM := $(shell find $(KERNEL) -name '*.asm' ! -name 'kernel_entry.asm')
+DRIVERS_C := $(shell find $(DRIVERS) -name '*.c' 2>/dev/null)
+DRIVERS_ASM := $(shell find $(DRIVERS) -name '*.asm' 2>/dev/null)
 
-all: $(DISK_IMG)
+# Object files
+OBJS := $(patsubst %.c,$(BUILD)/%.o,$(notdir $(KERNEL_C) $(DRIVERS_C))) \
+        $(patsubst %.asm,$(BUILD)/%.o,$(notdir $(KERNEL_ASM) $(DRIVERS_ASM)))
+
+.PHONY: all clean run debug
+
+all: $(BUILD)/os.img
+
+$(BUILD)/os.img: $(BUILD)/mbr.bin $(BUILD)/loader.bin $(BUILD)/kernel.bin
+	@echo "=== Building OS Image ==="
+	@cat $^ > $@
+	@truncate -s 10K $@
+	@echo "OS image: $$(stat -c%s $@) bytes"
+
+$(BUILD)/kernel.bin: $(BUILD)/kernel_entry.o $(OBJS)
+	@$(LD) $(LDFLAGS) $^ -o $(BUILD)/kernel.elf
+	@objcopy -O binary $(BUILD)/kernel.elf $@
+	@echo "Kernel: $$(stat -c%s $@) bytes"
+
+$(BUILD)/kernel_entry.o: $(KERNEL)/kernel_entry.asm | $(BUILD)
+	@$(ASM) -f elf32 $< -o $@
+
+$(BUILD)/%.bin: $(BOOT)/%.asm | $(BUILD)
+	@$(ASM) -f bin $< -o $@
+
+# C files
+$(BUILD)/%.o: $(KERNEL)/%.c | $(BUILD)
+	@echo "[CC] $<"
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/%.o: $(KERNEL)/*/%.c | $(BUILD)
+	@echo "[CC] $<"
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/%.o: $(KERNEL)/*/*/%.c | $(BUILD)
+	@echo "[CC] $<"
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/%.o: $(KERNEL)/*/*/*/%.c | $(BUILD)
+	@echo "[CC] $<"
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/%.o: $(DRIVERS)/%.c | $(BUILD)
+	@echo "[CC] $<"
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/%.o: $(DRIVERS)/*/%.c | $(BUILD)
+	@echo "[CC] $<"
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+# ASM files
+$(BUILD)/%.o: $(KERNEL)/%.asm | $(BUILD)
+	@echo "[ASM] $<"
+	@$(ASM) $(ASMFLAGS) $< -o $@
+
+$(BUILD)/%.o: $(KERNEL)/*/%.asm | $(BUILD)
+	@echo "[ASM] $<"
+	@$(ASM) $(ASMFLAGS) $< -o $@
+
+$(BUILD)/%.o: $(KERNEL)/*/*/%.asm | $(BUILD)
+	@echo "[ASM] $<"
+	@$(ASM) $(ASMFLAGS) $< -o $@
+
+$(BUILD)/%.o: $(KERNEL)/*/*/*/%.asm | $(BUILD)
+	@echo "[ASM] $<"
+	@$(ASM) $(ASMFLAGS) $< -o $@
 
 $(BUILD):
-	mkdir -p $(BUILD)
-
-$(MBR_BIN): $(SRC_DIR)/mbr.asm | $(BUILD)
-	nasm -f bin $< -o $@
-
-$(LOADER_BIN): $(SRC_DIR)/loader.asm | $(BUILD)
-	nasm -f bin $< -o $@
-
-$(DISK_IMG): $(MBR_BIN) $(LOADER_BIN)
-	dd if=/dev/zero     of=$@ bs=512 count=2880 status=none
-	dd if=$(MBR_BIN)    of=$@ bs=512 count=1   conv=notrunc status=none
-	dd if=$(LOADER_BIN) of=$@ bs=512 seek=1    conv=notrunc status=none
-
-run: $(DISK_IMG)
-	qemu-system-i386 -hda $(DISK_IMG)
+	@mkdir -p $@
 
 clean:
-	rm -rf $(BUILD)
+	@rm -rf $(BUILD)
+	@echo "Build directory cleaned"
 
-.PHONY: all run clean
+run: all
+	@qemu-system-i386 -drive format=raw,file=$(BUILD)/os.img
+
+debug: all
+	@qemu-system-i386 -drive format=raw,file=$(BUILD)/os.img -monitor stdio -d int,cpu_reset
+
+compile_commands: 
+	bear -- make clean all
