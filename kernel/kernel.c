@@ -10,7 +10,52 @@
 #include "kernel/memory/kheap.h"
 #include "kernel/memory/pmm.h"
 #include "kernel/memory/vmm.h"
+#include "kernel/memory/memory_layout.h"
 #include <kernel/io/io.h>
+
+void test_page_fault_handler(void) {
+    printf("\n=== Testing Page Fault Handler ===\n");
+    
+    address_space_t *test_as = vmm_create_address_space();
+    printf("Created address space at 0x%p\n", test_as);
+    
+    vmm_switch_address_space(test_as);
+    vmm_set_current_address_space(test_as); // Au cas où
+    
+    printf("Switched to test AS (current: 0x%p)\n", 
+           vmm_get_current_address_space());
+    
+    // Test 1: User heap
+    printf("\n[Test 1] Writing to user heap (0x%p)...\n", 
+           (void*)USER_HEAP_START);
+    volatile int *heap_ptr = (volatile int*)USER_HEAP_START;
+    *heap_ptr = 42;
+    printf("[Test 1] Write OK, reading back...\n");
+    printf("[Test 1] Value: %d\n", *heap_ptr);
+    
+    // Test 2: User stack
+    printf("\n[Test 2] Writing to user stack (0x%p)...\n", 
+           (void*)(USER_STACK_TOP - 16));
+    volatile int *stack_ptr = (volatile int*)(USER_STACK_TOP - 16);
+    *stack_ptr = 123;
+    printf("[Test 2] Write OK, reading back...\n");
+    printf("[Test 2] Value: %d\n", *stack_ptr);
+    
+    // Test 3: Multiple pages
+    printf("\n[Test 3] Testing multiple heap pages...\n");
+    volatile int *ptr1 = (volatile int*)(USER_HEAP_START + 0x1000); // +4KB
+    volatile int *ptr2 = (volatile int*)(USER_HEAP_START + 0x2000); // +8KB
+    *ptr1 = 111;
+    *ptr2 = 222;
+    printf("[Test 3] ptr1=%d, ptr2=%d\n", *ptr1, *ptr2);
+    
+    // Cleanup
+    vmm_switch_address_space(vmm_get_kernel_address_space());
+    printf("\n[Cleanup] Returned to kernel AS\n");
+    
+    vmm_destroy_address_space(test_as);
+    printf("[Cleanup] Test AS destroyed\n");
+}
 
 void kmain(boot_info_t *boot_info) {
   vga_console_clear();
@@ -112,6 +157,8 @@ void kmain(boot_info_t *boot_info) {
          (int)(pmm_get_total_memory() / 1024));
   printf("TSS loaded - Ready for ring 3!\n");
   vga_console_set_color(VGA_WHITE, VGA_BLACK);
+
+  test_page_fault_handler();
 
   while (1) {
     asm volatile("hlt");
