@@ -2,6 +2,9 @@
 
 #include <stdint.h>
 
+#define PAGE_FAULT_HANDLED 0
+#define PAGE_FAULT_FATAL 1
+
 typedef struct {
   uint32_t ds;
   uint32_t edi, esi, ebp, esp, ebx, edx, ecx, eax;
@@ -33,3 +36,7 @@ extern void irq12();
 extern void irq13();
 extern void irq14();
 extern void irq15();
+
+int handle_page_fault(interrupt_frame_t *frame);
+int try_lazy_allocate_stack(uintptr_t faulting_addr);
+int try_lazy_allocate_heap(uintptr_t faulting_addr);
