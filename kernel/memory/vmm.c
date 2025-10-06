@@ -4,6 +4,7 @@
 #include <kernel/io/io.h>
 
 static address_space_t kernel_address_space;
+static address_space_t *current_address_space = NULL;
 extern char kernel_start;
 extern char kernel_end;
 
@@ -61,6 +62,8 @@ void vmm_init(void) {
     // Activer la pagination
     printf("[VMM] Enabling paging...\n");
     enable_paging(kernel_address_space.physical_addr);
+
+    current_address_space = &kernel_address_space;
 
     printf("[VMM] Paging enabled successfully!\n");
 }
@@ -165,6 +168,7 @@ void vmm_unmap_page(address_space_t *as, uintptr_t virt) {
 }
 
 void vmm_switch_address_space(address_space_t *as) {
+    current_address_space = as;
     asm volatile("mov %0, %%cr3" :: "r"(as->physical_addr));
 }
 
@@ -189,4 +193,12 @@ uintptr_t vmm_get_physical_address(address_space_t *as, uintptr_t virt) {
     }
 
     return (pt->entries[pt_index] & PAGE_FRAME_MASK) | PAGE_OFFSET(virt);
+}
+
+address_space_t *vmm_get_current_address_space(void) {
+    return current_address_space;
+}
+
+void vmm_set_current_address_space(address_space_t *as) {
+    current_address_space = as;
 }

@@ -47,3 +47,6 @@ address_space_t *vmm_get_kernel_address_space(void);
 // Helpers
 uintptr_t vmm_get_physical_address(address_space_t *as, uintptr_t virt);
 void vmm_flush_tlb(uintptr_t virt_addr);
+
+address_space_t *vmm_get_current_address_space(void);
+void vmm_set_current_address_space(address_space_t *as);
