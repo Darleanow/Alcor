@@ -1,0 +1,7 @@
+{
+    "files.associations": {
+        "*.css": "tailwindcss",
+        "idt.h": "c",
+        "boot_info.h": "c"
+    }
+}

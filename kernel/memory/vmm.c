@@ -1,5 +1,5 @@
 #include "vmm.h"
-#include "heap.h"
+#include "kheap.h"
 #include "pmm.h"
 #include <kernel/io/io.h>
 
@@ -66,14 +66,14 @@ void vmm_init(void) {
 }
 
 address_space_t *vmm_create_address_space(void) {
-    address_space_t *as = (address_space_t *)malloc(sizeof(address_space_t));
+    address_space_t *as = (address_space_t *)kmalloc(sizeof(address_space_t));
     if (!as) {
         return NULL;
     }
 
     page_directory_t *pd = (page_directory_t *)pmm_alloc_pages(0);
     if (!pd) {
-        free(as);
+        kfree(as);
         return NULL;
     }
 
@@ -109,7 +109,7 @@ void vmm_destroy_address_space(address_space_t *as) {
 
     // Libérer le page directory
     pmm_free_pages(as->page_directory, 0);
-    free(as);
+    kfree(as);
 }
 
 int vmm_map_page(address_space_t *as, uintptr_t virt, uintptr_t phys, uint32_t flags) {

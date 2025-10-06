@@ -1,4 +1,4 @@
-#include "heap.h"
+#include "kheap.h"
 #include "pmm.h"
 #include <kernel/io/io.h>
 
@@ -10,7 +10,7 @@ typedef struct block_header {
 
 static block_header_t *heap_start = NULL;
 
-void heap_init(void) {
+void kheap_init(void) {
   // Allouer 1MB initial pour le heap
   void *heap_mem = pmm_alloc_pages(4); // 2^8 * 4KB = 1MB
   if (!heap_mem) {
@@ -26,7 +26,7 @@ void heap_init(void) {
   printf("[HEAP] Initialized with 1MB at 0x%p\n", heap_mem);
 }
 
-void *malloc(size_t size) {
+void *kmalloc(size_t size) {
   if (size == 0) {
     return NULL;
   }
@@ -58,7 +58,7 @@ void *malloc(size_t size) {
   return NULL; // Pas de mémoire
 }
 
-void free(void *ptr) {
+void kfree(void *ptr) {
   if (!ptr) {
     return;
   }
@@ -74,9 +74,9 @@ void free(void *ptr) {
   }
 }
 
-void *calloc(size_t nmemb, size_t size) {
+void *kcalloc(size_t nmemb, size_t size) {
   size_t total = nmemb * size;
-  void *ptr = malloc(total);
+  void *ptr = kmalloc(total);
   if (ptr) {
     char *p = ptr;
     for (size_t i = 0; i < total; i++) {
@@ -86,9 +86,9 @@ void *calloc(size_t nmemb, size_t size) {
   return ptr;
 }
 
-void *realloc(void *ptr, size_t size) {
+void *krealloc(void *ptr, size_t size) {
   if (!ptr) {
-    return malloc(size);
+    return kmalloc(size);
   }
 
   block_header_t *header =
@@ -98,14 +98,14 @@ void *realloc(void *ptr, size_t size) {
     return ptr; // Déjà assez grand
   }
 
-  void *new_ptr = malloc(size);
+  void *new_ptr = kmalloc(size);
   if (new_ptr) {
     char *src = ptr;
     char *dst = new_ptr;
     for (size_t i = 0; i < header->size; i++) {
       dst[i] = src[i];
     }
-    free(ptr);
+    kfree(ptr);
   }
 
   return new_ptr;

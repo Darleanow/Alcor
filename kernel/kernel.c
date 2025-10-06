@@ -7,7 +7,7 @@
 #include "kernel/arch/x86/pic/pic.h"
 #include "kernel/arch/x86/tss/tss.h"
 #include "kernel/memory/buffer_cache.h"
-#include "kernel/memory/heap.h"
+#include "kernel/memory/kheap.h"
 #include "kernel/memory/pmm.h"
 #include "kernel/memory/vmm.h"
 #include <kernel/io/io.h>
@@ -34,7 +34,7 @@ void kmain(boot_info_t *boot_info) {
   pmm_init(boot_info);
 
   printf("[6/11] Initializing Heap...\n");
-  heap_init();
+  kheap_init();
 
   printf("[7/11] Initializing VMM...\n");
   vmm_init();
