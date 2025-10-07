@@ -1,8 +1,8 @@
-# Partie I – Fondations
-
-### Introduction au développement kernel
+# PARTIE I – Fondations
 
 ---
+
+## Introduction au développement kernel
 
 Bonjour et bienvenue développeurs !
 Dans ce cours, nous nous efforcerons de vous apprendre les bases du développement Kernel, les différentes étapes à suivre.
@@ -17,20 +17,19 @@ Concernant nos profils, nous sommes 3 à avoir construit ce cours :
 Nous interviendrons chacun de notre côté au fur et à mesure de ce cours.
 Le résultat final sera accessible via github à but de correction.
 
-##### Différence kernel / userland
+### Différence kernel / userland
 
 Avant de commencer à coder, nous passerons par une légère partie théorique pour comprendre les bases, nous vous conseillons de ne pas passer cette partie car elle vous sera utile tout au long de votre apprentissage.
 
 Dans un processeur (CPU), il existe différents anneaux de privilèges, un peu comme des droits administrateurs.
-Le ring 0 (aussi appelé kernel land) est le mode administrateur absolu au sein d'un CPU : tout est permis, ce qui peut facilement provoquer des plantages si on n'est pas prudent. On y retrouve tout le code qui doit accéder au hardware directement.
 
-Les ring 1 et 2, souvent réservés aux drivers, mais rarement utilisés dans des architectures monolithiques (plus souvent dans des microkernels ou systèmes expérimentaux), nous ignorerons donc ces deux anneaux pour nous concentrer sur le 0 ainsi que le 3.
+* **Ring 0 (kernel land)** : le mode administrateur absolu au sein d'un CPU : tout est permis, ce qui peut facilement provoquer des plantages si on n'est pas prudent. On y retrouve tout le code qui doit accéder au hardware directement.
+* **Ring 1 et 2** : souvent réservés aux drivers, mais rarement utilisés dans des architectures monolithiques (plus souvent dans des microkernels ou systèmes expérimentaux). Nous les ignorerons donc pour nous concentrer sur le 0 ainsi que le 3.
+* **Ring 3 (user land)** : l'anneau applicatif, l'utilisateur ne peut pas exécuter des instructions sensibles (écriture mémoire ou manipulation hardware).
 
-Le ring 3 (aussi appelé user land) est l'anneau applicatif, l'utilisateur ne peut pas exécuter des instructions sensibles (écriture mémoire ou manipulation hardware).
+NB : Ici nous parlons de mémoire **physique**, contrairement à la mémoire **virtuelle** qui est accessible par l'utilisateur, la différence sera détaillée ultérieurement.
 
-NB : Ici nous parlons de mémoire physique, contrairement à la mémoire virtuelle qui est accessible par l'utilisateur, la différence sera détaillée ultérieurement.
-
-##### Pourquoi monolithique ?
+### Pourquoi monolithique ?
 
 L'architecture monolithique est historique, inventée en 1960.
 Une des raisons de pourquoi nous l'avons choisie vient de son accessibilité : ici, nous coderons tout au même endroit.
@@ -96,7 +95,9 @@ Pour suivre ce cours de la manière la plus adaptée possible, il vous faudra in
 
 Concernant le cross-compiler, nous détaillerons cette étape un peu plus tard.
 
-### Bootloader et démarrage de la machine
+---
+
+## Bootloader et démarrage de la machine
 
 Le rôle du bootloader au sein d'un OS est de faire la passerelle entre le Kernel et le BIOS de la machine, autrement dit les composants électroniques si nous simplifions.
 Lorsqu'une machine démarre, le BIOS (ou l'UEFI en mode compatibilité) exécute en premier les instructions contenues dans le premier secteur du disque, appelé Master Boot Record (MBR).
@@ -179,9 +180,9 @@ On remplit de zéros jusqu'au 510e octet. Puis on écrit la signature 0xAA55. C'
 
 Ce programme illustre la fonction minimale d'un MBR : être chargé par le BIOS, exécuter un code minuscule directement en mode réel, afficher un message, puis arrêter la machine.
 
-Voici le code complet du MBR que nous venons de créer:
+### Code complet du MBR
 
-```asm 
+```asm
 ; Master Boot Record (MBR)
 ; Prints a short message then halts the CPU
 
@@ -223,6 +224,7 @@ dw 0xAA55               ; Boot signature required by BIOS
 Nous vous recommandons de créer un dossier du nom de votre kernel, d'y ajouter un meme dossier `boot/`, et de sauvegarder le code fourni précédemment en tant que fichier `mbr.asm`.
 
 Pour tester ce code, rien de plus simple, il vous suffira d'entrer ces commandes:
+
 ```bash
 mkdir -p build
 nasm -f bin boot/mbr.asm -o build/mbr.bin
@@ -233,47 +235,56 @@ Vous devriez voir apparaître le message: `Hello, world!` à l'écran, puis cons
 
 Félicitations ! Vous venez d'écrire votre tout premier kernel !
 
-# Partie II - Gestion mémoire
+---
 
-### Segmentation et GDT
+# PARTIE II - Gestion mémoire
 
-### Interruptions et IDT
+## Segmentation et GDT
 
-### Paging et mémoire virtuelle
+## Interruptions et IDT
 
-### Allocateurs mémoire
+## Paging et mémoire virtuelle
 
-# Partie III - Intéractions avec le matériel
+## Allocateurs mémoire
 
-### Programmation et interruptions matérielles (PIC/APIC)
+---
 
-### Timer et multitâches basique
+# PARTIE III - Intéractions avec le matériel
 
-### Drivers de périphériques simples
+## Programmation et interruptions matérielles (PIC/APIC)
 
-# Partie IV - Processus et Syscalls
+## Timer et multitâches basique
 
-### Structure de processus et scheduling
+## Drivers de périphériques simples
 
-### Appels système (syscalls)
+---
 
-### Chargement et exécution des programmes 
+# PARTIE IV - Processus et Syscalls
 
-# Partie V - Userland et système minimal
+## Structure de processus et scheduling
 
-### Le processus init
+## Appels système (syscalls)
 
-### Ecriture d'un shell minimal
+## Chargement et exécution des programmes
 
-### Gestion de fichiers simplifiée
+---
 
-### Extension des syscalls
+# PARTIE V - Userland et système minimal
 
-# Partie VI - Conclusion et perspectives
+## Le processus init
 
-### Etat final du système
+## Ecriture d'un shell minimal
 
-### Optimisations possibles
+## Gestion de fichiers simplifiée
 
-### Ouvertures
+## Extension des syscalls
 
+---
+
+# PARTIE VI - Conclusion et perspectives
+
+## Etat final du système
+
+## Optimisations possibles
+
+## Ouvertures
