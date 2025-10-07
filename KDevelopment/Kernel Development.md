@@ -38,11 +38,55 @@ Une des raisons de pourquoi nous l'avons choisie vient de son accessibilité : i
 Il existe de nouvelles variantes, plus sûres, comme l'architecture micronoyau, où l'idée est de minimiser le plus possible l'applicatif situé dans le kernel.
 Cette approche est plus sûre, mais aussi plus complexe, ce pourquoi nous nous orientons vers un système plus classique.
 
-##### Architecture x86/x86_64
+### Architecture x86/x86_64
 
---> TODO
+L'architecture x86 désigne la famille de processeurs développée initialement par Intel, et qui est devenue le standard pour les ordinateurs personnels depuis les années 1980. Comprendre ses bases est essentiel pour le développement kernel.
 
-##### Outils nécessaires (cross-compiler, QEMU, GDB)
+#### Différence entre x86 (32 bits) et x86_64 (64 bits)
+
+L'architecture x86 originale fonctionne en 32 bits : les registres généraux font 32 bits de large, et les adresses mémoire sont limitées à 4 Go (2^32 octets). L'extension x86_64 (aussi appelée AMD64 ou x64) introduit des registres de 64 bits et permet d'adresser théoriquement jusqu'à 16 exaoctets de mémoire.
+
+Dans ce cours, nous développerons un noyau 32 bits (x86) pour simplifier l'apprentissage. Les concepts fondamentaux restent identiques en 64 bits, mais la complexité est moindre en 32 bits pour débuter.
+
+#### Les modes d'exécution du processeur
+
+Un processeur x86 peut fonctionner dans plusieurs modes :
+
+* **Mode réel (16 bits)** : c'est le mode historique dans lequel le BIOS démarre la machine. La mémoire est limitée à 1 Mo et il n'y a pas de protection mémoire. C'est dans ce mode que notre MBR s'exécute initialement.
+* **Mode protégé (32 bits)** : introduit avec le processeur 80386, ce mode offre la protection mémoire, la segmentation, et la pagination. C'est le mode dans lequel notre kernel s'exécutera. Le passage du mode réel au mode protégé se fait dans notre bootloader (voir `loader.asm`).
+* **Mode long (64 bits)** : extension pour les processeurs 64 bits, non utilisé dans notre projet.
+
+#### Les registres essentiels
+
+En mode protégé 32 bits, nous disposons de plusieurs types de registres :
+
+* **Registres généraux** : EAX, EBX, ECX, EDX, ESI, EDI, EBP, ESP (32 bits chacun). Ils servent aux calculs et manipulations de données.
+* **Registres de segment** : CS (Code Segment), DS (Data Segment), SS (Stack Segment), ES, FS, GS. Ils pointent vers différentes zones mémoire définies dans la GDT (Global Descriptor Table).
+* **Registres de contrôle** : CR0, CR2, CR3, CR4. CR0 contient notamment le bit PE (Protection Enable) qui active le mode protégé.
+* **Pointeur d'instruction** : EIP (Extended Instruction Pointer), qui indique l'adresse de la prochaine instruction à exécuter.
+
+#### La transition vers le mode protégé
+
+Notre bootloader effectue cette transition critique en plusieurs étapes (visibles dans `boot/loader.asm`) :
+
+1. Désactivation des interruptions (`cli`)
+2. Chargement de la GDT avec `lgdt`
+3. Activation de la ligne A20 pour accéder à plus de 1 Mo de mémoire
+4. Activation du bit PE dans CR0
+5. Saut long (`jmp`) vers le code 32 bits avec le nouveau sélecteur de segment
+
+Une fois en mode protégé, nous avons accès à toute la puissance du processeur : protection mémoire, pagination, multitâche, et les 4 Go d'espace adressable.
+
+#### Organisation mémoire en mode protégé
+
+En mode protégé, la mémoire est organisée selon un modèle de segmentation et/ou pagination :
+
+* **Segmentation** : chaque segment (code, données, pile) a une entrée dans la GDT qui définit son adresse de base, sa taille et ses droits d'accès.
+* **Pagination (optionnelle mais recommandée)** : permet la mémoire virtuelle en découpant la mémoire en pages de 4 Ko, offrant isolation et protection entre processus.
+
+Dans notre kernel, nous utilisons un modèle de **segmentation plate (flat model)** : tous les segments ont une base à 0 et couvrent les 4 Go, ce qui simplifie la gestion mémoire en se reposant principalement sur la pagination pour la protection.
+
+### Outils nécessaires (cross-compiler, QEMU, GDB)
 
 Pour suivre ce cours de la manière la plus adaptée possible, il vous faudra installer plusieurs utilitaires :
 
