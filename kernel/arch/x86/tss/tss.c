@@ -23,7 +23,7 @@ void tss_init(void) {
     // La stack grandit vers le bas, donc on pointe vers le haut
     kernel_stack += (2 * PAGE_SIZE);
     
-    printf("[TSS] Kernel stack allocated at 0x%p (8KB)\n", (void*)kernel_stack);
+    printf("[TSS] Kernel stack allocated at %p (8KB)\n", (void*)kernel_stack);
     
     // Initialiser le TSS à zéro
     uint8_t *tss_ptr = (uint8_t*)&tss;
@@ -36,7 +36,7 @@ void tss_init(void) {
     tss.esp0 = kernel_stack;  // Stack kernel pour les interruptions
     tss.iomap_base = sizeof(tss_t);  // Pas de I/O permission bitmap
     
-    printf("[TSS] ESP0 = 0x%p, SS0 = 0x%x\n", (void*)tss.esp0, tss.ss0);
+    printf("[TSS] ESP0 = %p, SS0 = %d\n", (void*)tss.esp0, tss.ss0);
     
     // Ajouter le TSS à la GDT (entrée 5 = selector 0x28)
     // Access byte: 0xE9 = Present, Ring 0, TSS 32-bit available

@@ -68,6 +68,56 @@ int printf(const char *format, ...) {
         }
         break;
       }
+      case 'x': {
+        unsigned int num = va_arg(args, unsigned int);
+        char buffer[32];
+        char *hex_digits = "0123456789ABCDEF";
+        int i = 0;
+        if (num == 0) {
+          buffer[i++] = '0';
+        } else {
+          while (num > 0) {
+            buffer[i++] = hex_digits[num % 16];
+            num /= 16;
+          }
+        }
+
+        buffer[i] = '\0';
+        char temp;
+        for (int j = 0; j < i / 2; j++) {
+          temp = buffer[j];
+          buffer[j] = buffer[i - j - 1];
+          buffer[i - j - 1] = temp;
+        }
+
+        char *p = buffer;
+        while (*p) {
+          vga_console_putchar(*p);
+          p++;
+          count++;
+        }
+        break;
+      }
+      case 'u': {
+        unsigned int num = va_arg(args, unsigned int);
+        char buffer[32];
+
+        int i = 0;
+        if (num == 0) {
+            buffer[i++] = '0';
+        } else {
+            while (num > 0) {
+                buffer[i++] = '0' + (num % 10);
+                num /= 10;
+            }
+        }
+
+        for (int j = i - 1; j >= 0; j--) {
+            vga_console_putchar(buffer[j]);
+            count++;
+        }
+        break;
+    }
       case '%':
         vga_console_putchar('%');
         count++;
