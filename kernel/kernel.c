@@ -16,47 +16,47 @@ void kmain(boot_info_t *boot_info) {
   vga_console_set_color(VGA_LIGHT_CYAN, VGA_BLACK);
 
   printf("=== OS Boot Sequence ===\n");
-  printf("[1/13] Initializing GDT...\n");
+  printf("[1/14] Initializing GDT...\n");
   gdt_init();
 
-  printf("[2/13] Initializing IDT and PIC...\n");
+  printf("[2/14] Initializing IDT and PIC...\n");
   idt_init();
 
-  printf("[3/13] Unmasking IRQs...\n");
+  printf("[3/14] Unmasking IRQs...\n");
   pic_clear_mask(0);
   pic_clear_mask(1);
 
-  printf("[4/13] Initializing PIT...\n");
+  printf("[4/14] Initializing PIT...\n");
   pit_init(100);
 
-  printf("[5/13] Initializing PMM (Phase 1)...\n");
+  printf("[5/14] Initializing PMM (Phase 1)...\n");
   pmm_init(boot_info);
 
-  printf("[6/13] Initializing VMM...\n");
+  printf("[6/14] Initializing VMM...\n");
   vmm_init();
 
-  printf("[7/13] Extending direct mapping...\n");
+  printf("[7/14] Extending direct mapping...\n");
   vmm_extend_direct_mapping(pmm_get_memory_end());
 
-  printf("[8/13] Initializing kmap pool...\n");
+  printf("[8/14] Initializing kmap pool...\n");
   kmap_init();
 
-  printf("[9/13] Finalizing PMM (Phase 2)...\n");
+  printf("[9/14] Finalizing PMM (Phase 2)...\n");
   pmm_finalize_init();
 
-  printf("[10/13] Switching to buddy allocator...\n");
+  printf("[10/14] Switching to buddy allocator...\n");
   vmm_switch_to_pmm();
 
-  printf("[11/13] Initializing Heap...\n");
+  printf("[11/14] Initializing Heap...\n");
   kheap_init();
 
-  // printf("[12/13] Initializing TSS...\n");
-  // tss_init();
+  printf("[12/14] Initializing TSS...\n");
+  tss_init();
 
-  // printf("[13/13] Initializing ATA...\n");
-  // ata_init();
+  printf("[13/14] Initializing ATA...\n");
+  ata_init();
 
-  printf("[14/13] Enabling interrupts...\n");
+  printf("[14/14] Enabling interrupts...\n");
   asm volatile("sti");
   printf("\n");
 
