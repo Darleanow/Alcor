@@ -27,7 +27,7 @@ void tss_init(void) {
     
     // Initialiser le TSS à zéro
     uint8_t *tss_ptr = (uint8_t*)&tss;
-    for (int i = 0; i < sizeof(tss_t); i++) {
+    for (uint8_t i = 0; i < sizeof(tss_t); i++) {
         tss_ptr[i] = 0;
     }
     

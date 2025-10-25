@@ -1,5 +1,6 @@
 #include "vmm.h"
 #include "pmm.h"
+#include "kheap.h"
 #include "bootstrap_alloc.h"
 
 extern int printf(const char *format, ...);
@@ -19,10 +20,6 @@ static struct {
 
 void vmm_flush_tlb(uintptr_t virt) {
     asm volatile("invlpg (%0)" :: "r"(virt) : "memory");
-}
-
-static void flush_tlb_all(void) {
-    asm volatile("mov %%cr3, %%eax; mov %%eax, %%cr3" ::: "eax");
 }
 
 void vmm_init(void) {

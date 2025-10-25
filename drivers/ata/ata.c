@@ -53,10 +53,11 @@ static int ata_identify(ata_device_t *dev) {
 
   ata_wait_drq(dev->base_io);
 
-  uint16_t identify_data[256];
-  for (int i = 0; i < 256; i++) {
-    identify_data[i] = inw(dev->base_io + ATA_REG_DATA);
-  }
+  // TODO(Darleanow): Uncomment when needed
+  // uint16_t identify_data[256];
+  // for (int i = 0; i < 256; i++) {
+  //   identify_data[i] = inw(dev->base_io + ATA_REG_DATA);
+  // }
 
   return 1;
 }

@@ -60,7 +60,7 @@
 #define MAX_ORDER           11
 #define ORDER_SIZE(order)   (PAGE_SIZE << (order))
 
-#define MAX_PHYSICAL_MEMORY (4ULL * 1024 * 1024 * 1024)
+#define MAX_PHYSICAL_MEMORY 0xFFFFFFFFU
 
 #define E820_RAM            1
 #define E820_RESERVED       2

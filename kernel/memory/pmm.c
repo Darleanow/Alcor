@@ -80,7 +80,6 @@ void pmm_init(boot_info_t *boot_info) {
     for (uint32_t i = 0; i < boot_info->entry_count; i++) {
         e820_entry_t *e = &boot_info->entries[i];
         if (e->type != E820_RAM) continue;
-        uintptr_t start = ALIGN_UP((uintptr_t)e->base);
         uintptr_t end = ALIGN_DOWN((uintptr_t)(e->base + e->length));
         if (end > highest) highest = end;
         total_ram += e->length;

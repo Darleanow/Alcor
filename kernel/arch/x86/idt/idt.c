@@ -157,7 +157,7 @@ int handle_page_fault(interrupt_frame_t *frame) {
     if (is_user_heap(faulting_addr) || is_user_stack(faulting_addr)) {
         uintptr_t page_addr = faulting_addr & ~0xFFF;
         
-        void *phys = pmm_alloc_page();
+        void *phys = pmm_alloc_pages(0);
         if (!phys) {
             printf("\n[PF FATAL] Out of memory\n");
             return PAGE_FAULT_FATAL;
@@ -170,7 +170,7 @@ int handle_page_fault(interrupt_frame_t *frame) {
             return PAGE_FAULT_HANDLED;
         }
         
-        pmm_free_page(phys);
+        pmm_free_pages(phys, 0);
         printf("\n[PF FATAL] Map failed\n");
         return PAGE_FAULT_FATAL;
     }
