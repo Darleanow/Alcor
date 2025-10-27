@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include "kernel/memory/vmm.h"
 
+typedef struct fd_table fd_table_t;
+
 // Configuration
 #define SCHEDULER_MAX_TASKS         64
 #define SCHEDULER_MAX_PRIORITY      7
@@ -57,6 +59,7 @@ typedef struct task {
     uint32_t *user_stack_ptr;
     void *user_stack_base;
     address_space_t *address_space;
+    fd_table_t *fd_table;        // File descriptor table
     struct task *next;
     struct task *prev;
     uint64_t total_runtime;
