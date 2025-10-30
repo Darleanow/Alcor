@@ -1,3 +1,4 @@
+#include "drivers/input/keyboard.h"
 #include "drivers/timer/pit.h"
 #include "drivers/vga/vga_console.h"
 #include "kernel/arch/x86/gdt/gdt.h"
@@ -113,6 +114,8 @@ void kmain(boot_info_t *boot_info) {
   // Initialize VGA console
   vga_init();
   vga_set_color(VGA_COLOR_BLUE, VGA_COLOR_BLACK);
+
+  keyboard_init();
 
   printf("=== Advanced Scheduler Test ===\n");
   printf("Features: Priority scheduling, sleep, yield, per-task address "

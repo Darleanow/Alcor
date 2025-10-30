@@ -1,20 +1,45 @@
-#pragma once
+/**
+ * @file keyboard.h
+ * @brief PS/2 keyboard driver with circular buffer
+ */
 
-#include <stdint.h>
+#ifndef KEYBOARD_H
+#define KEYBOARD_H
+
 #include <stddef.h>
+#include <stdint.h>
 
-// Keyboard buffer configuration
-#define KBD_BUFFER_SIZE 256
+// Keyboard buffer size (power of 2 recommended for efficiency)
+#define KEYBOARD_BUFFER_SIZE 256
 
-// Keyboard initialization and IRQ handler
+// Keyboard layout types
+typedef enum {
+  KEYBOARD_LAYOUT_AZERTY, // French AZERTY
+  KEYBOARD_LAYOUT_QWERTY  // US QWERTY
+} keyboard_layout_t;
+
+// Initialize the keyboard driver
 void keyboard_init(void);
+
+// Set keyboard layout
+void keyboard_set_layout(keyboard_layout_t layout);
+
+// IRQ1 interrupt handler (internal)
 void keyboard_irq(void);
 
-// Keyboard buffer operations
-int keyboard_buffer_read(char *buf, size_t count);
-int keyboard_buffer_has_data(void);
-size_t keyboard_buffer_available(void);
-void keyboard_buffer_clear(void);
+// Read characters from keyboard buffer (non-blocking)
+int keyboard_read(char *buffer, size_t count);
 
-// Blocking read support for syscalls
-int keyboard_wait_for_input(char *buf, size_t count);
+// Check if keyboard buffer has data available
+int keyboard_has_data(void);
+
+// Get number of characters available in buffer
+size_t keyboard_available(void);
+
+// Clear the keyboard buffer
+void keyboard_clear(void);
+
+// Blocking read (for syscalls) - waits until data is available
+int keyboard_read_blocking(char *buffer, size_t count);
+
+#endif // KEYBOARD_H

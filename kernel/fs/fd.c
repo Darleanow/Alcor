@@ -15,7 +15,7 @@ static int stdin_read(file_descriptor_t *fd, void *buf, size_t count) {
   }
 
   // Read from keyboard buffer (blocking)
-  return keyboard_wait_for_input((char *)buf, count);
+  return keyboard_read_blocking((char *)buf, count);
 }
 
 static int stdin_write(file_descriptor_t *fd, const void *buf, size_t count) {
