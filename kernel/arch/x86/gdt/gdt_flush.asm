@@ -1,21 +1,26 @@
-[bits 32]
+; gdt_flush.asm
+; Assembly routine to load the GDT and update segment registers
+
+[BITS 32]
 
 global gdt_flush
 
+; void gdt_flush(uint32_t gdt_ptr_address);
+; Loads the GDT pointer and updates all segment registers
 gdt_flush:
-    mov eax, [esp + 4]    ; Récupérer l'adresse de gdt_ptr depuis la stack
-    lgdt [eax]            ; Charger la nouvelle GDT
-    
-    ; Recharger tous les segments de données avec le kernel data segment (0x10)
-    mov ax, 0x10
+    mov eax, [esp + 4]      ; Get GDT pointer address from stack
+    lgdt [eax]              ; Load the GDT
+
+    ; Update data segment registers
+    mov ax, 0x10            ; Kernel data segment selector
     mov ds, ax
     mov es, ax
     mov fs, ax
     mov gs, ax
     mov ss, ax
-    
-    ; Far jump pour recharger CS (code segment) avec kernel code (0x08)
-    jmp 0x08:flush_cs
-    
-flush_cs:
+
+    ; Update code segment with a far jump
+    jmp 0x08:.flush         ; Jump to kernel code segment
+
+.flush:
     ret
