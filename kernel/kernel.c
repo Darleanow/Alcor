@@ -130,7 +130,7 @@ void kmain(boot_info_t *boot_info) {
 
   // Initialize PIT (100 Hz = 10ms ticks)
   printf("[3/10] Initializing PIT at 100 Hz...\n");
-  pit_init(100);
+  pit_init(PIT_FREQ_1000HZ);
 
   // Initialize memory
   printf("[4/10] Initializing PMM...\n");
