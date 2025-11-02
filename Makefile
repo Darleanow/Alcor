@@ -1,242 +1,160 @@
-# Makefile for Higher Half Kernel with Unified Bootloader
-# Toolchain
-ASM := nasm
-CC := gcc
-LD := ld
-OBJCOPY := objcopy
+CC = gcc
+LD = ld
+AS = nasm
+OBJCOPY = objcopy
+
+# Flags
+CFLAGS = -m32 -ffreestanding -fno-pie -fno-stack-protector -nostdlib \
+         -I. -Wall -Wextra -O2 -g
+LDFLAGS = -m elf_i386 -T scripts/linker.ld -nostdlib
+ASFLAGS = -f elf32
 
 # Directories
-BUILD := build
-BOOT := boot
-KERNEL := kernel
-DRIVERS := drivers
-SCRIPTS := scripts
+BUILD = build
 
-# Compiler flags
-CFLAGS := -m32 -ffreestanding -fno-pie -fno-stack-protector -O2 -Wall -Wextra -I.
-ASMFLAGS := -f elf32
-LDFLAGS := -m elf_i386 -T $(SCRIPTS)/linker.ld
+# C source files
+C_SOURCES = \
+	kernel/kernel.c \
+	drivers/ata/ata.c \
+	kernel/fs/vfs/vfs.c \
+	kernel/fs/fat16/fat16.c \
+	kernel/fs/fd.c \
+	kernel/fs/fs_init.c \
+	kernel/io/io.c \
+	kernel/standard/string.c \
+	kernel/standard/standard.c \
+	drivers/vga/vga_console.c \
+	drivers/input/keyboard.c \
+	drivers/timer/pit.c \
+	kernel/arch/x86/gdt/gdt.c \
+	kernel/arch/x86/idt/idt.c \
+	kernel/arch/x86/pic/pic.c \
+	kernel/arch/x86/tss/tss.c \
+	kernel/memory/pmm.c \
+	kernel/memory/vmm.c \
+	kernel/memory/kheap.c \
+	kernel/memory/bootstrap_alloc.c \
+	kernel/scheduler/scheduler.c
 
-# Source files
-KERNEL_C := $(shell find $(KERNEL) -name '*.c' 2>/dev/null)
-KERNEL_ASM := $(shell find $(KERNEL) -name '*.asm' ! -name 'kernel_entry.asm' 2>/dev/null)
-DRIVERS_C := $(shell find $(DRIVERS) -name '*.c' 2>/dev/null)
-DRIVERS_ASM := $(shell find $(DRIVERS) -name '*.asm' 2>/dev/null)
+# Kernel entry point
+KERNEL_ENTRY_SRC = kernel/kernel_entry.asm
+KERNEL_ENTRY_OBJ = $(BUILD)/kernel_entry.o
 
-# Object files
-OBJS := $(patsubst %.c,$(BUILD)/%.o,$(notdir $(KERNEL_C) $(DRIVERS_C))) \
-        $(patsubst %.asm,$(BUILD)/%.o,$(notdir $(KERNEL_ASM) $(DRIVERS_ASM)))
+# Assembly source files
+ASM_SOURCES = \
+	kernel/arch/x86/gdt/gdt_flush.asm \
+	kernel/arch/x86/idt/irq.asm \
+	kernel/arch/x86/idt/isr.asm \
+	kernel/scheduler/context_switch.asm
 
-# Colors for output
-RED := \033[0;31m
-GREEN := \033[0;32m
-YELLOW := \033[1;33m
-NC := \033[0m
+# Generate object file names
+C_OBJECTS = $(addprefix $(BUILD)/, $(notdir $(C_SOURCES:.c=.o)))
+ASM_OBJECTS = $(addprefix $(BUILD)/, $(notdir $(ASM_SOURCES:.asm=.o)))
+ALL_OBJECTS = $(C_OBJECTS) $(ASM_OBJECTS)
 
-.PHONY: all clean run debug info test
+# Output files
+BOOTLOADER = $(BUILD)/bootloader.bin
+KERNEL_ELF = $(BUILD)/kernel.elf
+KERNEL_BIN = $(BUILD)/kernel.bin
+OS_IMAGE = $(BUILD)/os.img
+DISK_IMG = $(BUILD)/disk.img
 
-all: $(BUILD)/os.img
+# VPATH for source lookup
+VPATH = kernel:kernel/fs:kernel/fs/vfs:kernel/fs/fat16:kernel/io:kernel/standard:kernel/arch/x86/gdt:kernel/arch/x86/idt:kernel/arch/x86/pic:kernel/arch/x86/tss:kernel/memory:kernel/scheduler:drivers:drivers/ata:drivers/vga:drivers/input:drivers/timer
 
-# Create disk image for testing
-$(BUILD)/disk.img:
+# Default target
+all: $(OS_IMAGE)
+	@echo "✓ Build complete!"
+	@echo "  OS image: $(OS_IMAGE)"
+	@echo "  Run with: make run"
+
+# Create OS image (bootloader + kernel)
+$(OS_IMAGE): $(BOOTLOADER) $(KERNEL_BIN) | $(BUILD)
+	@echo "[IMG] Creating OS image..."
 	@dd if=/dev/zero of=$@ bs=1M count=10 2>/dev/null
-	@echo "Created 10MB disk image"
+	@dd if=$(BOOTLOADER) of=$@ conv=notrunc bs=512 count=1 2>/dev/null
+	@dd if=$(KERNEL_BIN) of=$@ conv=notrunc bs=512 seek=1 2>/dev/null
+	@echo "✓ OS image: $(OS_IMAGE)"
 
-# Create the OS image with unified bootloader
-$(BUILD)/os.img: $(BUILD)/bootloader.bin $(BUILD)/kernel.bin
-	@echo -e "$(GREEN)=== Building OS Image ===$(NC)"
-	@# Create a 10MB image
-	@dd if=/dev/zero of=$@ bs=1M count=10 2>/dev/null
-	@# Write bootloader to first sector (MBR)
-	@dd if=$(BUILD)/bootloader.bin of=$@ conv=notrunc bs=512 count=1 2>/dev/null
-	@# Write kernel starting at sector 2
-	@dd if=$(BUILD)/kernel.bin of=$@ conv=notrunc bs=512 seek=1 2>/dev/null
-	@echo -e "$(GREEN)[OK]$(NC) OS image created: $$(du -h $@ | cut -f1)"
-	@# Display sizes
-	@echo "  • Bootloader: $$(stat -c%s $(BUILD)/bootloader.bin) bytes (must be 512)"
-	@echo "  • Kernel: $$(stat -c%s $(BUILD)/kernel.bin) bytes ($$(( ($$(stat -c%s $(BUILD)/kernel.bin) + 511) / 512 )) sectors)"
+# Convert kernel ELF to binary
+$(KERNEL_BIN): $(KERNEL_ELF)
+	@echo "[BIN] Converting kernel to binary..."
+	@$(OBJCOPY) -O binary $< $@
+	@echo "✓ Kernel binary: $@ ($$(stat -c%s $@) bytes)"
 
-# Build the kernel binary
-$(BUILD)/kernel.bin: $(BUILD)/kernel_entry.o $(OBJS)
-	@echo -e "$(YELLOW)[LD]$(NC) Linking kernel..."
-	@$(LD) $(LDFLAGS) $^ -o $(BUILD)/kernel.elf
-	@$(OBJCOPY) -O binary $(BUILD)/kernel.elf $@
-	@echo -e "$(GREEN)[OK]$(NC) Kernel: $$(stat -c%s $@) bytes"
+# Link kernel
+$(KERNEL_ELF): $(KERNEL_ENTRY_OBJ) $(ALL_OBJECTS) | $(BUILD)
+	@echo "[LD] Linking kernel..."
+	@$(LD) $(LDFLAGS) -o $@ $(KERNEL_ENTRY_OBJ) $(ALL_OBJECTS)
+	@echo "✓ Kernel linked: $@"
 
-# Compile kernel entry point
-$(BUILD)/kernel_entry.o: $(KERNEL)/kernel_entry.asm | $(BUILD)
-	@echo -e "$(YELLOW)[ASM]$(NC) kernel_entry.asm"
-	@$(ASM) -f elf32 $< -o $@
-
-# Compile unified bootloader (replaces mbr.bin + loader.bin)
-$(BUILD)/bootloader.bin: $(BOOT)/bootloader.asm | $(BUILD)
-	@echo -e "$(YELLOW)[ASM]$(NC) bootloader.asm (unified)"
-	@$(ASM) -f bin $< -o $@
-	@# Verify bootloader is exactly 512 bytes
-	@SIZE=$$(stat -c%s $@); \
-	if [ $$SIZE -ne 512 ]; then \
-		echo -e "$(RED)[ERROR]$(NC) Bootloader size is $$SIZE bytes instead of 512!"; \
+# Compile bootloader (must be 512 bytes)
+$(BOOTLOADER): boot/bootloader.asm | $(BUILD)
+	@echo "[ASM] Compiling bootloader..."
+	@$(AS) -f bin $< -o $@
+	@if [ $$(stat -c%s $@) -ne 512 ]; then \
+		echo "ERROR: Bootloader must be 512 bytes!"; \
 		exit 1; \
 	fi
+	@echo "✓ Bootloader: $@ (512 bytes)"
 
-# C files compilation rules
-$(BUILD)/%.o: $(KERNEL)/%.c | $(BUILD)
-	@echo -e "$(YELLOW)[CC]$(NC) $<"
+# Compile kernel entry point
+$(KERNEL_ENTRY_OBJ): $(KERNEL_ENTRY_SRC) | $(BUILD)
+	@echo "[ASM] Compiling kernel entry point..."
+	@$(AS) $(ASFLAGS) $< -o $@
+	@echo "✓ Kernel entry: $@"
+
+# Compile C files
+$(BUILD)/%.o: %.c | $(BUILD)
+	@echo "[CC] $<"
 	@$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/%.o: $(KERNEL)/*/%.c | $(BUILD)
-	@echo -e "$(YELLOW)[CC]$(NC) $<"
-	@$(CC) $(CFLAGS) -c $< -o $@
-
-$(BUILD)/%.o: $(KERNEL)/*/*/%.c | $(BUILD)
-	@echo -e "$(YELLOW)[CC]$(NC) $<"
-	@$(CC) $(CFLAGS) -c $< -o $@
-
-$(BUILD)/%.o: $(KERNEL)/*/*/*/%.c | $(BUILD)
-	@echo -e "$(YELLOW)[CC]$(NC) $<"
-	@$(CC) $(CFLAGS) -c $< -o $@
-
-$(BUILD)/%.o: $(DRIVERS)/%.c | $(BUILD)
-	@echo -e "$(YELLOW)[CC]$(NC) $<"
-	@$(CC) $(CFLAGS) -c $< -o $@
-
-$(BUILD)/%.o: $(DRIVERS)/*/%.c | $(BUILD)
-	@echo -e "$(YELLOW)[CC]$(NC) $<"
-	@$(CC) $(CFLAGS) -c $< -o $@
-
-# ASM files compilation rules
-$(BUILD)/%.o: $(KERNEL)/%.asm | $(BUILD)
-	@echo -e "$(YELLOW)[ASM]$(NC) $<"
-	@$(ASM) $(ASMFLAGS) $< -o $@
-
-$(BUILD)/%.o: $(KERNEL)/*/%.asm | $(BUILD)
-	@echo -e "$(YELLOW)[ASM]$(NC) $<"
-	@$(ASM) $(ASMFLAGS) $< -o $@
-
-$(BUILD)/%.o: $(KERNEL)/*/*/%.asm | $(BUILD)
-	@echo -e "$(YELLOW)[ASM]$(NC) $<"
-	@$(ASM) $(ASMFLAGS) $< -o $@
-
-$(BUILD)/%.o: $(KERNEL)/*/*/*/%.asm | $(BUILD)
-	@echo -e "$(YELLOW)[ASM]$(NC) $<"
-	@$(ASM) $(ASMFLAGS) $< -o $@
+# Compile ASM files
+$(BUILD)/%.o: %.asm | $(BUILD)
+	@echo "[ASM] $<"
+	@$(AS) $(ASFLAGS) $< -o $@
 
 # Create build directory
 $(BUILD):
-	@mkdir -p $@
-	@echo -e "$(GREEN)[OK]$(NC) Build directory created"
+	@mkdir -p $(BUILD)
 
-# Clean build files
-clean:
-	@rm -rf $(BUILD)
-	@echo -e "$(GREEN)[OK]$(NC) Build directory cleaned"
+# Create disk image
+$(DISK_IMG): | $(BUILD)
+	@echo "[DISK] Creating FAT16 disk image..."
+	@dd if=/dev/zero of=$@ bs=1M count=32 2>/dev/null
+	@mkfs.vfat -F 16 $@ > /dev/null 2>&1
+	@echo "✓ Disk image: $@"
 
-# Run with QEMU
-run: all $(BUILD)/disk.img
-	@echo -e "$(GREEN)=== Launching QEMU ===$(NC)"
-	@qemu-system-i386 \
-		-drive format=raw,file=$(BUILD)/os.img,index=0,media=disk \
-		-drive format=raw,file=$(BUILD)/disk.img,index=1,media=disk \
-		-display sdl,gl=off -full-screen \
+disk: $(DISK_IMG)
+
+# Run in QEMU
+run: $(OS_IMAGE) $(DISK_IMG)
+	@echo "=== LAUNCHING QEMU ==="
+	qemu-system-i386 \
+		-drive format=raw,file=$(OS_IMAGE),index=0,media=disk \
+		-drive format=raw,file=$(DISK_IMG),index=1,media=disk \
 		-m 4096
 
-# Run in windowed mode (easier for development)
-run-window: all $(BUILD)/disk.img
-	@echo -e "$(GREEN)=== Launching QEMU (windowed) ===$(NC)"
-	@qemu-system-i386 \
-		-drive format=raw,file=$(BUILD)/os.img,index=0,media=disk \
-		-drive format=raw,file=$(BUILD)/disk.img,index=1,media=disk \
-		-m 128
-
-# Debug with QEMU monitor
-debug: all
-	@echo -e "$(YELLOW)=== Debug Mode ===$(NC)"
-	@qemu-system-i386 \
-		-drive format=raw,file=$(BUILD)/os.img \
-		-monitor stdio \
-		-d int,cpu_reset
-
 # Debug with GDB
-gdb: all
-	@echo -e "$(YELLOW)=== GDB Debug Mode ===$(NC)"
-	@echo "Starting QEMU in debug mode..."
-	@echo "In another terminal, run:"
-	@echo "  gdb $(BUILD)/kernel.elf"
-	@echo "  (gdb) target remote localhost:1234"
-	@echo "  (gdb) break kmain"
-	@echo "  (gdb) continue"
-	@qemu-system-i386 \
-		-drive format=raw,file=$(BUILD)/os.img \
-		-s -S \
-		-monitor stdio
+debug: $(OS_IMAGE)
+	@echo "=== DEBUG MODE ==="
+	@echo "Run in another terminal: gdb $(KERNEL_ELF)"
+	@echo "Then: target remote localhost:1234"
+	qemu-system-i386 \
+		-drive format=raw,file=$(OS_IMAGE) \
+		-s -S -m 128M
 
-# Display information about the build
-info: all
-	@echo -e "$(GREEN)=== Build Information ===$(NC)"
-	@echo "Bootloader size: $$(stat -c%s $(BUILD)/bootloader.bin) bytes"
-	@echo "Kernel size: $$(stat -c%s $(BUILD)/kernel.bin) bytes"
-	@echo "Kernel sectors: $$(( ($$(stat -c%s $(BUILD)/kernel.bin) + 511) / 512 ))"
-	@echo "OS image size: $$(du -h $(BUILD)/os.img | cut -f1)"
-	@echo ""
-	@echo "Kernel symbols:"
-	@nm -n $(BUILD)/kernel.elf | grep -E "kmain|_start" || true
+# Clean
+clean:
+	@rm -rf $(BUILD)
+	@echo "✓ Cleaned"
 
-# Test with minimal kernel
-test: $(BUILD)/bootloader.bin
-	@echo -e "$(YELLOW)=== Building Test Kernel ===$(NC)"
-	@# Compile test kernel if exists, otherwise use main kernel
-	@if [ -f kernel_test.c ]; then \
-		echo "Using kernel_test.c"; \
-		$(ASM) -f elf32 kernel_entry.asm -o $(BUILD)/kernel_entry.o; \
-		$(CC) $(CFLAGS) -c kernel_test.c -o $(BUILD)/kernel_test.o; \
-		$(LD) $(LDFLAGS) $(BUILD)/kernel_entry.o $(BUILD)/kernel_test.o -o $(BUILD)/kernel.elf; \
-		$(OBJCOPY) -O binary $(BUILD)/kernel.elf $(BUILD)/kernel.bin; \
-	else \
-		echo "No test kernel found, using main kernel"; \
-		make $(BUILD)/kernel.bin; \
-	fi
-	@# Create image
-	@dd if=/dev/zero of=$(BUILD)/os.img bs=1M count=10 2>/dev/null
-	@dd if=$(BUILD)/bootloader.bin of=$(BUILD)/os.img conv=notrunc bs=512 count=1 2>/dev/null
-	@dd if=$(BUILD)/kernel.bin of=$(BUILD)/os.img conv=notrunc bs=512 seek=1 2>/dev/null
-	@echo -e "$(GREEN)[OK]$(NC) Test image created"
-	@# Run
-	@qemu-system-i386 -drive format=raw,file=$(BUILD)/os.img -m 128
+# Info
+info: $(OS_IMAGE)
+	@echo "=== BUILD INFO ==="
+	@echo "Bootloader: $$(stat -c%s $(BOOTLOADER)) bytes"
+	@echo "Kernel:     $$(stat -c%s $(KERNEL_BIN)) bytes"
+	@echo "OS image:   $$(stat -c%s $(OS_IMAGE)) bytes"
+	@echo "Objects:    $$(ls $(BUILD)/*.o 2>/dev/null | wc -l)"
 
-# Generate compile_commands.json for IDE support
-compile_commands:
-	@bear -- make clean all
-
-# Help target
-help:
-	@echo -e "$(GREEN)=== Higher Half Kernel Makefile ===$(NC)"
-	@echo ""
-	@echo "Available targets:"
-	@echo "  make          - Build the OS image"
-	@echo "  make run      - Build and run in QEMU (full screen)"
-	@echo "  make run-window - Build and run in QEMU (windowed)"
-	@echo "  make debug    - Run with QEMU monitor"
-	@echo "  make gdb      - Run with GDB debugging"
-	@echo "  make test     - Build and run with test kernel"
-	@echo "  make info     - Display build information"
-	@echo "  make clean    - Remove build files"
-	@echo "  make help     - Show this help"
-	@echo ""
-	@echo "Project structure expected:"
-	@echo "  boot/bootloader.asm  OR  ./bootloader.asm"
-	@echo "  kernel/kernel_entry.asm"
-	@echo "  kernel/*.c"
-	@echo "  scripts/linker.ld"
-	@echo "  drivers/*.c (optional)"
-
-# Shortcuts
-r: run
-rw: run-window
-d: debug
-g: gdb
-t: test
-i: info
-c: clean
-h: help
-
-.DEFAULT_GOAL := all
+.PHONY: all disk run debug clean info
