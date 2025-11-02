@@ -8,7 +8,7 @@
 KERNEL_LOAD_ADDR    equ 0x100000    ; Final kernel location (1MB)
 KERNEL_TEMP_ADDR    equ 0x10000     ; Temporary load location (64KB)
 BOOT_INFO_ADDR      equ 0x8000      ; Boot information structure
-KERNEL_SECTORS      equ 64          ; Kernel size in sectors
+KERNEL_SECTORS      equ 90          ; Kernel size in sectors
 MAX_MEMORY_ENTRIES  equ 32          ; Maximum E820 entries
 
 ; GDT segment selectors
