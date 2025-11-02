@@ -380,7 +380,7 @@ void scheduler_init(void) {
 void scheduler_start(void) {
   if (sched.scheduler_started) {
     printf("[SCHED] ERROR: Scheduler already started\n");
-    return;
+    goto crash;
   }
 
   printf("[SCHED] Starting scheduler...\n");
@@ -399,9 +399,10 @@ void scheduler_start(void) {
   // Switch to first task (does not return)
   switch_to_task(first);
 
-  // Should never reach here
+crash:
   while (1)
     asm volatile("hlt");
+
 }
 
 void scheduler_tick(void) {
