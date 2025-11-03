@@ -3,6 +3,9 @@
 #include <stdint.h>
 #include <stddef.h>
 
+// Forward declaration for VFS
+typedef struct vfs_node vfs_node_t;
+
 // File descriptor limits
 #define FD_MAX 64
 #define FD_INVALID -1
@@ -18,7 +21,7 @@ typedef enum {
     FD_TYPE_STDIN,
     FD_TYPE_STDOUT,
     FD_TYPE_STDERR,
-    FD_TYPE_FILE,
+    FD_TYPE_VFS_FILE,      // VFS-backed regular file
     FD_TYPE_PIPE,
     FD_TYPE_SOCKET,
 } fd_type_t;
@@ -35,7 +38,7 @@ typedef struct file_descriptor {
     fd_type_t type;
     int flags;
     size_t offset;
-    void *private_data;  // Type-specific data (file handle, pipe buffer, etc)
+    void *private_data;  // Type-specific data
     
     // Operations (function pointers)
     int (*read)(struct file_descriptor *fd, void *buf, size_t count);
@@ -66,3 +69,7 @@ void fd_init_stdio(fd_table_t *table);
 // Generic FD operations (used by syscalls)
 int fd_read(fd_table_t *table, int fd, void *buf, size_t count);
 int fd_write(fd_table_t *table, int fd, const void *buf, size_t count);
+
+// VFS integration - these replace the ugly bridge
+int fd_open_vfs(fd_table_t *table, const char *path, int flags);
+file_descriptor_t* fd_create_from_vfs(vfs_node_t *node, int flags);
