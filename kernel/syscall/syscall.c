@@ -116,17 +116,20 @@ int sys_write(int fd, const void *buf, size_t count) {
 }
 
 int sys_open(const char *pathname, int flags, int mode) {
-    (void)flags;
     (void)mode;
     
-    // Validate pathname
     if (validate_user_string(pathname, 4096) != 0) {
         return -1;
     }
     
-    // TODO: Implement file opening with VFS
-    return -1; // Not implemented yet
+    task_t *current = task_get_current();
+    if (!current || !current->fd_table) {
+        return -1;
+    }
+
+    return fd_open_vfs(current->fd_table, pathname, flags);
 }
+
 
 int sys_close(int fd) {
     task_t *current = task_get_current();
