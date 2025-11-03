@@ -63,7 +63,7 @@ DISK_IMG = $(BUILD)/disk.img
 VPATH = kernel:kernel/fs:kernel/fs/vfs:kernel/fs/fat16:kernel/io:kernel/standard:kernel/arch/x86/gdt:kernel/arch/x86/idt:kernel/arch/x86/pic:kernel/arch/x86/tss:kernel/memory:kernel/scheduler:drivers:drivers/ata:drivers/vga:drivers/input:drivers/timer
 
 # Default target
-all: $(OS_IMAGE)
+all: $(OS_IMAGE) $(DISK_IMG)
 	@echo "✓ Build complete!"
 	@echo "  OS image: $(OS_IMAGE)"
 	@echo "  Run with: make run"
@@ -118,14 +118,9 @@ $(BUILD)/%.o: %.asm | $(BUILD)
 $(BUILD):
 	@mkdir -p $(BUILD)
 
-# Create disk image
-$(DISK_IMG): | $(BUILD)
-	@echo "[DISK] Creating FAT16 disk image..."
-	@dd if=/dev/zero of=$@ bs=1M count=32 2>/dev/null
-	@mkfs.vfat -F 16 $@ > /dev/null 2>&1
-	@echo "✓ Disk image: $@"
-
-disk: $(DISK_IMG)
+# Create disk image (only if it doesn't exist)
+$(DISK_IMG): scripts/make_fat16.py | $(BUILD)
+	@python3 $< $@
 
 # Run in QEMU
 run: $(OS_IMAGE) $(DISK_IMG)
@@ -136,13 +131,14 @@ run: $(OS_IMAGE) $(DISK_IMG)
 		-m 4096
 
 # Debug with GDB
-debug: $(OS_IMAGE)
+debug: $(OS_IMAGE) $(DISK_IMG)
 	@echo "=== DEBUG MODE ==="
 	@echo "Run in another terminal: gdb $(KERNEL_ELF)"
 	@echo "Then: target remote localhost:1234"
 	qemu-system-i386 \
 		-drive format=raw,file=$(OS_IMAGE) \
-		-s -S -m 128M
+		-drive format=raw,file=$(DISK_IMG) \
+		-s -S -m 4096
 
 # Clean
 clean:
@@ -155,6 +151,7 @@ info: $(OS_IMAGE)
 	@echo "Bootloader: $$(stat -c%s $(BOOTLOADER)) bytes"
 	@echo "Kernel:     $$(stat -c%s $(KERNEL_BIN)) bytes"
 	@echo "OS image:   $$(stat -c%s $(OS_IMAGE)) bytes"
+	@echo "Disk image: $$(stat -c%s $(DISK_IMG) 2>/dev/null || echo 'not created') bytes"
 	@echo "Objects:    $$(ls $(BUILD)/*.o 2>/dev/null | wc -l)"
 
-.PHONY: all disk run debug clean info
+.PHONY: all run debug clean info
