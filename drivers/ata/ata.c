@@ -53,11 +53,12 @@ static int ata_identify(ata_device_t *dev) {
 
   ata_wait_drq(dev->base_io);
 
-  // TODO(Darleanow): Uncomment when needed
-  // uint16_t identify_data[256];
-  // for (int i = 0; i < 256; i++) {
-  //   identify_data[i] = inw(dev->base_io + ATA_REG_DATA);
-  // }
+  uint16_t identify_data[256];
+  for (int i = 0; i < 256; i++) {
+    identify_data[i] = inw(dev->base_io + ATA_REG_DATA);
+  }
+
+  (void)identify_data; // Suppress unused variable warning
 
   return 1;
 }
@@ -92,11 +93,19 @@ void ata_init(void) {
 }
 
 int ata_read_sectors(uint8_t drive, uint32_t lba, uint8_t count, void *buffer) {
-  if (drive >= 4 || !devices[drive].exists) {
+  if (drive >= 4) {
+    printf("[ATA] Invalid drive number: %u\n", drive);
     return -1;
   }
 
   ata_device_t *dev = &devices[drive];
+  
+  // CHECK IF DEVICE EXISTS
+  if (!dev->exists) {
+    printf("[ATA] Drive %u does not exist\n", drive);
+    return -1;
+  }
+
   uint16_t *buf = (uint16_t *)buffer;
 
   outb(dev->base_io + ATA_REG_DRIVE,
@@ -111,6 +120,14 @@ int ata_read_sectors(uint8_t drive, uint32_t lba, uint8_t count, void *buffer) {
 
   for (int s = 0; s < count; s++) {
     ata_wait_bsy(dev->base_io);
+    
+    // Check for errors
+    uint8_t status = inb(dev->base_io + ATA_REG_STATUS);
+    if (status & ATA_STATUS_ERR) {
+      printf("[ATA] Read error on drive %u\n", drive);
+      return -1;
+    }
+    
     ata_wait_drq(dev->base_io);
 
     for (int i = 0; i < 256; i++) {
@@ -123,11 +140,19 @@ int ata_read_sectors(uint8_t drive, uint32_t lba, uint8_t count, void *buffer) {
 
 int ata_write_sectors(uint8_t drive, uint32_t lba, uint8_t count,
                       void *buffer) {
-  if (drive >= 4 || !devices[drive].exists) {
+  if (drive >= 4) {
+    printf("[ATA] Invalid drive number: %u\n", drive);
     return -1;
   }
 
   ata_device_t *dev = &devices[drive];
+  
+  // CHECK IF DEVICE EXISTS
+  if (!dev->exists) {
+    printf("[ATA] Drive %u does not exist\n", drive);
+    return -1;
+  }
+
   uint16_t *buf = (uint16_t *)buffer;
 
   outb(dev->base_io + ATA_REG_DRIVE,
@@ -142,6 +167,14 @@ int ata_write_sectors(uint8_t drive, uint32_t lba, uint8_t count,
 
   for (int s = 0; s < count; s++) {
     ata_wait_bsy(dev->base_io);
+    
+    // Check for errors
+    uint8_t status = inb(dev->base_io + ATA_REG_STATUS);
+    if (status & ATA_STATUS_ERR) {
+      printf("[ATA] Write error on drive %u\n", drive);
+      return -1;
+    }
+    
     ata_wait_drq(dev->base_io);
 
     for (int i = 0; i < 256; i++) {
